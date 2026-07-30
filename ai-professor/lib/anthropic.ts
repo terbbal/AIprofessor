@@ -4,13 +4,15 @@ import { SlideNote, Persona } from "@/lib/types";
 // 보안 원칙: 이 모듈은 서버(API 라우트)에서만 import 한다.
 // ANTHROPIC_API_KEY 는 절대 NEXT_PUBLIC_* 나 브라우저 코드에 노출하지 않는다.
 
+// 업로드 파이프라인(scripts/lib/notes.mjs)도 같은 등급 전략을 따른다.
+// 그쪽은 순수 node 스크립트라 이 모듈을 import 할 수 없어 모델 ID를 따로 들고 있다.
 export const MODELS = {
   // 슬라이드 기본 설명 (미리 굽기 / 저렴)
   explain: "claude-haiku-4-5",
   // QnA 튜터 (학생이 실제 질문할 때만)
   qna: "claude-sonnet-5",
   // 서술형 채점 (정당성 필요) — 3주차
-  grade: "claude-opus-4-8",
+  grade: "claude-opus-5",
 } as const;
 
 /** 키가 있을 때만 클라이언트를 만든다. 없으면 null → 라우트가 목업으로 폴백. */

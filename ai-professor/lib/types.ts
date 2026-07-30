@@ -13,6 +13,12 @@ export interface SlideNote {
   common_misconceptions?: string[];
   /** 선행 개념 (앞 슬라이드 참조) */
   prerequisites?: string[];
+  /** 업로드 시 "미리 구운" 기본 설명. 있으면 학습 화면은 이 텍스트를 스트리밍으로 재생하고
+   *  실시간 LLM 호출을 하지 않는다 (학생 수가 늘어도 비용이 늘지 않음). */
+  base_explanation?: string;
+  /** 뼈대 노트를 어떻게 만들었는지. "llm" = 슬라이드 텍스트에서 LLM이 구조화 추출,
+   *  "raw" = 원문 라인 그대로(폴백). 교수 미리보기에서 검수 우선순위를 잡는 데 쓴다. */
+  notes_source?: "llm" | "raw";
 }
 
 export interface Chapter {

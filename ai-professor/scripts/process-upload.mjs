@@ -10,6 +10,7 @@ import { PDFDocument } from "pdf-lib";
 import { readFile, writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { pathToFileURL } from "url";
+import { getClient, extractAll, EXTRACT_MODEL } from "./lib/notes.mjs";
 
 const [, , pdfPath, id, titleArg] = process.argv;
 if (!pdfPath || !id) {
@@ -74,21 +75,66 @@ function extractLines(items) {
   return lines.map((l) => l.trim()).filter((l) => l.length > 0);
 }
 
-const slides = [];
+const pages = [];
 for (let p = 1; p <= doc.numPages; p++) {
   const page = await doc.getPage(p);
   const tc = await page.getTextContent();
   const raw = extractLines(tc.items).filter((l) => !isNoise(l));
-  const slideTitle = raw[0] || `슬라이드 ${p}`;
-  const rest = raw.slice(1);
-  const keyFacts = rest.slice(0, 12);
-  slides.push({
-    slide: p,
-    title: slideTitle,
-    body: raw.join("\n") || `(슬라이드 ${p})`,
-    key_facts: keyFacts.length ? keyFacts : [slideTitle],
-  });
+  pages.push({ slide: p, rawLines: raw });
 }
+
+// --- 2b) 뼈대 노트 만들기 ---------------------------------------------------
+// 원문 라인을 그대로 key_facts 에 넣으면 문장 조각이 '핵심 사실'이 되어
+// 사실 고정 레이어가 무너진다. 키가 있으면 LLM 으로 구조화 추출하고,
+// 없으면 기존 동작(원문 슬라이스)으로 폴백한다.
+const client = getClient();
+if (!client) {
+  console.log(
+    "  · ANTHROPIC_API_KEY 없음 → 원문 텍스트 폴백으로 뼈대 노트를 만듭니다.\n" +
+      "    (key_facts 가 문장 조각일 수 있습니다. 키를 넣고 다시 업로드하면 정제됩니다.)",
+  );
+} else {
+  console.log(`  · 뼈대 노트 추출 중 (${EXTRACT_MODEL}, ${pages.length}장)...`);
+}
+
+const extracted = client
+  ? await extractAll(client, pages, {
+      chapterTitle: title,
+      onProgress: (done, total) => {
+        if (done === total || done % 5 === 0) {
+          console.log(`    ${done}/${total}`);
+        }
+      },
+    })
+  : new Array(pages.length).fill(null);
+
+/** 원문 라인 그대로 쓰는 폴백 — LLM 추출 이전의 기존 동작. */
+function rawNote({ slide, rawLines }) {
+  const slideTitle = rawLines[0] || `슬라이드 ${slide}`;
+  const keyFacts = rawLines.slice(1, 13);
+  return {
+    title: slideTitle,
+    key_facts: keyFacts.length ? keyFacts : [slideTitle],
+    common_misconceptions: [],
+    prerequisites: [],
+  };
+}
+
+const slides = pages.map((pg, i) => {
+  const note = extracted[i] ?? rawNote(pg);
+  return {
+    slide: pg.slide,
+    title: note.title,
+    // body 는 화면 표시·검수용 원문. 항상 원문 그대로 남긴다.
+    body: pg.rawLines.join("\n") || `(슬라이드 ${pg.slide})`,
+    key_facts: note.key_facts,
+    common_misconceptions: note.common_misconceptions,
+    prerequisites: note.prerequisites,
+    notes_source: extracted[i] ? "llm" : "raw",
+  };
+});
+
+const rawCount = slides.filter((s) => s.notes_source === "raw").length;
 
 // --- 3) chapters.json upsert ------------------------------------------------
 const chapter = {
@@ -112,4 +158,7 @@ else store.chapters.push(chapter);
 store.updatedAt = new Date().toISOString();
 await writeFile(chaptersJson, JSON.stringify(store, null, 2), "utf-8");
 
-console.log(`챕터 생성 완료: id=${id}, ${numPages}슬라이드 → chapters.json`);
+console.log(
+  `챕터 생성 완료: id=${id}, ${numPages}슬라이드 → chapters.json` +
+    (rawCount > 0 ? ` (원문 폴백 ${rawCount}장 — 교수 미리보기에서 검수 필요)` : ""),
+);

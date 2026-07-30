@@ -19,10 +19,12 @@ function processPdf(pdfPath: string, id: string, title: string): Promise<void> {
       cwd: process.cwd(),
       stdio: "inherit",
     });
+    // 분할·텍스트 추출에 더해 슬라이드별 뼈대 노트 LLM 추출이 돌기 때문에
+    // 슬라이드 수에 비례해 시간이 늘어난다. 넉넉하게 잡는다.
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error("PDF 처리 시간이 초과되었습니다."));
-    }, 120_000);
+    }, 300_000);
     child.on("error", (e) => {
       clearTimeout(timer);
       reject(e);
