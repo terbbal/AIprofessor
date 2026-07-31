@@ -32,6 +32,8 @@ export default function DocTutorChat({ page, pageText, personaId }: Props) {
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // 스트리밍 중 맨 아래를 따라갈지. 사용자가 위로 올려 읽기 시작하면 false가 된다.
+  const stickRef = useRef(true);
 
   // 페이지 텍스트가 준비되면(또는 페르소나가 바뀌면) 설명을 새로 생성.
   useEffect(() => {
@@ -44,6 +46,7 @@ export default function DocTutorChat({ page, pageText, personaId }: Props) {
     setExplanation("");
     setQas([]);
     setExplaining(true);
+    stickRef.current = true; // 새 설명은 처음부터 따라간다
     (async () => {
       try {
         const res = await fetch("/api/tutor", {
@@ -63,9 +66,19 @@ export default function DocTutorChat({ page, pageText, personaId }: Props) {
     };
   }, [page, pageText, personaId]);
 
+  // 새 텍스트가 붙을 때마다 맨 아래로. 단 사용자가 위를 읽고 있으면 건드리지 않는다.
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    const el = scrollRef.current;
+    if (!el || !stickRef.current) return;
+    el.scrollTo({ top: el.scrollHeight });
   }, [explanation, qas]);
+
+  // 바닥에서 40px 이내에 있을 때만 "따라가기"를 유지한다.
+  function onScroll() {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  }
 
   async function ask(e: React.FormEvent) {
     e.preventDefault();
@@ -73,6 +86,7 @@ export default function DocTutorChat({ page, pageText, personaId }: Props) {
     if (!q || asking) return;
     setQuestion("");
     setAsking(true);
+    stickRef.current = true; // 내가 질문했으면 답변을 따라간다
     const idx = qas.length;
     setQas((prev) => [...prev, { question: q, answer: "" }]);
     try {
@@ -100,15 +114,21 @@ export default function DocTutorChat({ page, pageText, personaId }: Props) {
   }
 
   return (
-    <div className="flex h-full flex-col bg-white">
-      <div className="flex items-center gap-2 border-b border-zinc-200 px-5 py-3.5">
+    // min-h-0 이 없으면 flex 자식의 min-height:auto 때문에 설명이 길어질수록
+    // 스크롤 영역이 부모보다 커지고, 아래 질문 폼이 잘려 보이지 않게 된다.
+    <div className="flex h-full min-h-0 flex-col bg-white">
+      <div className="flex shrink-0 items-center gap-2 border-b border-zinc-200 px-5 py-3.5">
         <span className="text-sm font-medium text-zinc-900">AI 교수</span>
         {explaining && (
           <span className="ml-auto text-xs text-zinc-400">설명 작성 중…</span>
         )}
       </div>
 
-      <div ref={scrollRef} className="flex-1 space-y-6 overflow-y-auto p-5">
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5"
+      >
         <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-zinc-700">
           {explanation ||
             (pageText ? (
@@ -135,7 +155,7 @@ export default function DocTutorChat({ page, pageText, personaId }: Props) {
         ))}
       </div>
 
-      <form onSubmit={ask} className="border-t border-zinc-200 p-3">
+      <form onSubmit={ask} className="shrink-0 border-t border-zinc-200 p-3">
         <div className="flex items-center gap-2">
           <input
             value={question}

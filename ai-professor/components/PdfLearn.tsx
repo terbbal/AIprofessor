@@ -126,7 +126,9 @@ export default function PdfLearn({
         total={numPages || 1}
       />
 
-      <div className="grid flex-1 grid-cols-1 overflow-hidden md:grid-cols-2">
+      {/* grid-rows-[minmax(0,1fr)]: 행이 내용 높이만큼 늘어나지 않도록 고정한다.
+          (없으면 오른쪽 설명이 길어질 때 행이 커지며 챗 하단 질문 폼이 잘린다) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-2">
         {/* 왼쪽: PDF 한 페이지 */}
         <div className="hidden items-center justify-center overflow-hidden border-r border-zinc-200 bg-zinc-50 p-6 md:flex">
           <canvas

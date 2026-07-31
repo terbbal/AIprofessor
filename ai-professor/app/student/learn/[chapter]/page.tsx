@@ -117,7 +117,9 @@ export default function LearnPage({
       />
 
       {/* 본문: 왼쪽 슬라이드(좌우로 넘김) / 오른쪽 실시간 설명·챗 */}
-      <div className="grid flex-1 grid-cols-1 overflow-hidden md:grid-cols-2">
+      {/* grid-rows-[minmax(0,1fr)]: 행이 내용 높이만큼 늘어나지 않도록 고정한다.
+          (없으면 오른쪽 설명이 길어질 때 행이 커지며 챗 하단 질문 폼이 잘린다) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-2">
         <div className="relative hidden overflow-hidden border-r border-zinc-200 bg-zinc-100 md:block">
           {chapter.slidesDir ? (
             // 페이지별 1장짜리 PDF → 현재 슬라이드 "한 장만" 표시.
